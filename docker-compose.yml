@@ -1,0 +1,44 @@
+services:
+  # docker compose up -d postgres
+  # docker compose down (-v : 볼륨까지 지우기)
+  postgres:
+    image: postgres:18
+    container_name: myapp-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_DDL_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_DDL_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      TZ: Asia/Seoul
+      PGDATA: /var/lib/postgresql/18/docker
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_DDL_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # docker compose run --rm flyway
+  # 진행한 버전 이력 지우고 싶으면 DB에서 해당 테이블 DELETE
+  flyway:
+    image: flyway/flyway:11
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      -url=jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      -user=${POSTGRES_DDL_USER}
+      -password=${POSTGRES_DDL_PASSWORD}
+      -schemas=public
+      migrate
+    volumes:
+      - ./src/main/resources/db/migration:/flyway/sql:ro
+
+  # springboot 띄울 때, depends_on으로 DB 먼저 띄우는 조건 추가하기
+
+# 볼륨 생성
+volumes:
+  pgdata:
